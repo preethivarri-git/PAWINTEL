@@ -1,0 +1,152 @@
+/* ===========================
+   PetGPT Modern Theme
+=========================== */
+
+/* Main App */
+.stApp {
+    background-color: rgb(207, 244, 225);
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #d3e0f4);
+}
+
+[data-testid="stSidebar"] * {
+    color: rgb(20, 20, 21);
+}
+
+/* Headings */
+h1, h2, h3 {
+    color: #10f0e8;
+    font-family: "Segoe UI", sans-serif;
+}
+
+/* Paragraphs */
+p {
+    color: rgb(6, 10, 9);
+    font-size: 20px;
+}
+
+/* Buttons */
+.stButton > button {
+    background: linear-gradient(90deg,#c5c5f9);
+    color: rgb(225, 233, 228);
+    border: none;
+    border-radius: 12px;
+    padding: 0.6rem 1.4rem;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.stButton > button:hover {
+    transform: scale(1.03);
+    background: linear-gradient(90deg,#9ce8af,#cd7afd);
+}
+
+/* Input Boxes */
+.stTextInput input,
+.stTextArea textarea,
+.stSelectbox div[data-baseweb="select"] {
+    border-radius: 10px;
+}
+
+/* Image */
+img {
+    border-radius: 15px;
+}
+
+/* Horizontal Line */
+hr {
+    border: none;
+    height: 1px;
+    background: #f174e7;
+}
+/* ===========================
+   HERO SECTION
+=========================== */
+
+.hero {
+    background: linear-gradient(135deg,#dfddfe,#c7d6f7);
+    border-radius: 25px;
+    padding: 45px;
+    color: rgb(233, 215, 215);
+    margin-bottom: 30px;
+    box-shadow: 0px 10px 35px rgba(0,0,0,0.15);
+}
+
+.hero h1{
+    color:rgb(18, 17, 17);
+    font-size:48px;
+    margin-bottom:10px;
+}
+
+.hero h3{
+    color:#0b0c0c;
+    margin-bottom:20px;
+}
+
+.hero p{
+    color:rgb(23, 23, 23);
+    font-size:18px;
+    line-height:1.7;
+}
+
+.hero button{
+    display:inline-block;
+    background:rgb(248, 244, 244);
+    color:#161717 !important;
+    padding:12px 28px;
+    border-radius:12px;
+    font-weight:700;
+    text-decoration:none;
+    margin-top:20px;
+}
+
+.hero button:hover{
+    background:#d6e3f7;
+}
+/* ===========================
+   FEATURES SECTION
+=========================== */
+
+.features-container {
+    display: flex;
+    gap: 25px;
+    margin-top: 20px;
+    margin-bottom: 30px;
+}
+
+.feature-item {
+    flex: 1;
+    background: rgba(209, 216, 245, 0.65);
+    border-radius: 18px;
+    padding: 25px;
+    text-align: center;
+    box-shadow: 0px 5px 20px rgba(0, 0, 0, 0.08);
+}
+
+.feature-icon {
+    font-size: 35px;
+    margin-bottom: 10px;
+}
+
+.feature-item h3 {
+    color: #222222;
+    font-size: 22px;
+    margin-bottom: 10px;
+}
+
+.feature-item p {
+    color: #333333;
+    font-size: 16px;
+    line-height: 1.5;
+}
+.feature-item {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.feature-item:hover {
+    transform: translateY(-5px);
+    box-shadow: 0px 10px 25px rgba(0, 0, 0, 0.12);
+}

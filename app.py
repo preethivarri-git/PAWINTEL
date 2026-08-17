@@ -1,6 +1,15 @@
 import streamlit as st
 from PIL import Image
+st.set_page_config(
+    page_title="PawIntel AI",
+    page_icon="🐾",
+    layout="wide"
+)
+def load_css():
+    with open("assets/style.css") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
 
+load_css()
 # Gemini Model
 from utils.gemini import model
 
@@ -16,21 +25,14 @@ from utils.validators import (
 from prompts.symptom_prompt import build_symptom_prompt
 from prompts.image_prompt import build_image_prompt
 from prompts.complete_prompt import build_complete_prompt
-
-st.set_page_config(
-    page_title="AI Pet Health Copilot",
-    page_icon="🐾",
-    layout="wide"
-)
-
+from components.hero import hero_section
+from components.features import show_features
+hero_section()
+show_features()
 # -----------------------
 # SIDEBAR
 # -----------------------
 with st.sidebar:
-
-    st.title("🐾 PetGPT")
-
-    st.success("AI Powered Veterinary Assistant")
 
     st.divider()
 
@@ -79,7 +81,7 @@ st.subheader("🐶 Pet Information")
 col1, col2 = st.columns(2)
 
 with col1:
-
+    st.markdown('<div id="assessment"></div>', unsafe_allow_html=True)
     pet = st.selectbox(
         "Pet Type",
         ["Dog", "Cat"]
