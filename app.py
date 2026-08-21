@@ -1,5 +1,11 @@
 import streamlit as st
 from PIL import Image
+# Gemini Model
+from utils.gemini import model
+
+# Tavily Web Research
+from utils.tavily_search import search_pet_health
+
 st.set_page_config(
     page_title="PawIntel AI",
     page_icon="🐾",
@@ -11,7 +17,6 @@ def load_css():
 
 load_css()
 # Gemini Model
-from utils.gemini import model
 
 # Validators
 from utils.validators import (
@@ -65,12 +70,6 @@ st.title("🐾 AI Pet Health Copilot")
 st.caption(
     "Early AI-assisted health assessment for Dogs and Cats."
 )
-# -----------------------
-# LOAD KNOWLEDGE BASE
-# -----------------------
-
-with open("data/vet_guide.txt", "r", encoding="utf-8") as f:
-    vet_knowledge = f.read()
 
 # -----------------------
 # INPUTS
@@ -121,7 +120,7 @@ if uploaded_file:
     st.image(
         uploaded_file,
         caption="Uploaded Image",
-        use_container_width=True
+        width=450
     )
 
 # -----------------------
@@ -145,49 +144,86 @@ with colC:
 
 if symptom_button:
 
-    if not symptoms.strip():
+    if not validate_symptoms(symptoms):
 
-        st.warning("Please enter symptoms.")
+        st.warning("Please enter more detailed symptoms.")
 
     else:
 
-        prompt = f"""
-Veterinary Knowledge:
-
-{vet_knowledge}
-
-Pet Type: {pet}
-Breed: {breed}
-Age: {age}
-
-Symptoms:
-{symptoms}
-
-Provide:
-
-# Possible Conditions
-
-# Risk Level
-(LOW/MEDIUM/HIGH/CRITICAL)
-
-# Advice
-
-# Disclaimer
-
-Do not claim certainty.
-"""
-
         try:
 
-            with st.spinner("Analyzing symptoms..."):
+            # Step 1: Search the web for relevant veterinary information
+            with st.spinner("🔎 Researching veterinary information..."):
+
+                research_results = search_pet_health(
+                    pet=pet,
+                    breed=breed,
+                    symptoms=symptoms
+                )
+
+            # Step 2: Convert search results into research context
+            web_research = ""
+
+            for result in research_results:
+
+                title = result.get("title", "")
+                url = result.get("url", "")
+                content = result.get("content", "")
+
+                web_research += f"""
+Source: {title}
+URL: {url}
+Information:
+{content}
+
+-------------------------
+"""
+
+            # Step 3: Build the Gemini prompt
+            prompt = build_symptom_prompt(
+                web_research=web_research,
+                pet=pet,
+                breed=breed,
+                age=age,
+                symptoms=symptoms
+            )
+
+            # Step 4: Generate the assessment
+            with st.spinner("🧠 Analyzing symptoms..."):
+
                 response = model.generate_content(prompt)
 
             st.subheader("🔍 Symptom Analysis")
+
             st.markdown(response.text)
+            # -----------------------
+            # RESEARCH SOURCES
+            # -----------------------
+
+            st.markdown("---")
+            st.subheader("🔗 Research Sources")
+
+            source_count = 0
+
+            for result in research_results:
+
+                title = result.get("title", "")
+                url = result.get("url", "")
+
+                if url and source_count < 2:
+
+                    st.markdown(
+                        f'<strong><a href="{url}" target="_blank">{url}</a></strong>',
+                        unsafe_allow_html=True
+                    )
+
+                    st.caption(title)
+
+                    source_count += 1
 
         except Exception as e:
 
-            st.error("Analysis failed.")
+            st.error("Symptom analysis failed.")
             st.write(str(e))
 
 # -----------------------
@@ -256,49 +292,229 @@ if full_button:
 
             image = Image.open(uploaded_file)
 
-            full_prompt = f"""
-Veterinary Knowledge:
+            # -----------------------
+            # VERIFY IMAGE
+            # -----------------------
 
-{vet_knowledge}
+            validation_prompt = f"""
+Look carefully at this image.
 
+The selected pet type is: {pet}
+
+Determine whether the image actually contains a {pet}.
+
+Respond with ONLY one word:
+
+VALID
+
+or
+
+INVALID
+
+Do not provide any explanation.
+"""
+
+            with st.spinner("🔎 Verifying uploaded image..."):
+
+                validation_response = model.generate_content(
+                    [validation_prompt, image]
+                )
+
+            validation_result = validation_response.text.strip().upper()
+
+            image_is_valid = validation_result == "VALID"
+
+            # -----------------------
+            # INVALID IMAGE
+            # -----------------------
+
+            if not image_is_valid:
+
+                st.warning(
+                    f"🚫 The uploaded image does not appear to show a {pet}. "
+                    "The image will not be used for this assessment."
+                )
+
+                full_prompt = f"""
 Pet Information:
 
 Type: {pet}
 Breed: {breed}
-Age: {age}
+Age: {age} years
 
-Symptoms:
+Reported Symptoms:
+
 {symptoms}
 
-Analyze BOTH symptoms and image.
+IMPORTANT IMAGE LIMITATION:
 
-Provide:
+The uploaded image was determined not to contain the selected pet.
+
+DO NOT use the uploaded image or any visual information from it.
+
+The assessment must be based SOLELY on:
+
+• Pet type
+• Breed
+• Age
+• Reported symptoms
+
+At the beginning of your response, clearly state:
+
+📋 **Assessment Basis**
+
+This assessment is based solely on the pet's information and
+reported symptoms. The uploaded image was not used because it
+did not appear to show the selected pet.
+
+Then provide:
 
 # Possible Conditions
 
-# Image Findings
+List possible health conditions or concerns associated with the
+reported symptoms.
+
+Do not claim that any condition is confirmed.
 
 # Risk Level
-(LOW/MEDIUM/HIGH/CRITICAL)
+
+Choose ONLY one:
+
+LOW
+MEDIUM
+HIGH
+CRITICAL
+
+Explain why this risk level was selected.
+
+# Possible Causes
+
+Explain possible causes or contributing factors.
 
 # Recommendations
 
+Provide safe, general recommendations.
+
+If there is a potentially life-threatening situation, clearly use:
+
+🚨 **EMERGENCY**
+
+If prompt veterinary attention is needed, clearly use:
+
+⚠️ **VETERINARY ATTENTION NEEDED**
+
 # Disclaimer
+
+**⚠️ DISCLAIMER**
+
+This assessment is for educational guidance only and is not a
+veterinary diagnosis or substitute for professional veterinary care.
+
+Do not claim certainty.
+Do not use or refer to visual information from the uploaded image.
+"""
+
+                with st.spinner(
+                    "🧠 Generating symptom-based assessment..."
+                ):
+
+                    response = model.generate_content(full_prompt)
+
+            # -----------------------
+            # VALID PET IMAGE
+            # -----------------------
+
+            else:
+
+                full_prompt = f"""
+Pet Information:
+
+Type: {pet}
+Breed: {breed}
+Age: {age} years
+
+Reported Symptoms:
+
+{symptoms}
+
+The uploaded image has been verified as containing the selected pet.
+
+Analyze BOTH:
+
+1. The reported symptoms and pet information
+2. Visual observations from the uploaded pet image
+
+At the beginning of your response, clearly state:
+
+📋 **Assessment Basis**
+
+This assessment uses the pet's information, reported symptoms,
+and visual observations from the uploaded pet image.
+
+Then provide:
+
+# Possible Conditions
+
+List possible health conditions or concerns.
+
+Do not claim that any condition is confirmed.
+
+# Image Findings
+
+Describe only relevant visible observations from the pet image.
+
+# Risk Level
+
+Choose ONLY one:
+
+LOW
+MEDIUM
+HIGH
+CRITICAL
+
+Explain why this risk level was selected.
+
+# Possible Causes
+
+Explain possible causes or contributing factors.
+
+# Recommendations
+
+Provide safe, general recommendations.
+
+If there is a potentially life-threatening situation, clearly use:
+
+🚨 **EMERGENCY**
+
+If prompt veterinary attention is needed, clearly use:
+
+⚠️ **VETERINARY ATTENTION NEEDED**
+
+# Disclaimer
+
+**⚠️ DISCLAIMER**
+
+This assessment is for educational guidance only and is not a
+veterinary diagnosis or substitute for professional veterinary care.
 
 Do not claim certainty.
 Do not replace veterinary advice.
 """
 
-            with st.spinner("Generating complete assessment..."):
+                with st.spinner(
+                    "🧠 Generating complete assessment..."
+                ):
 
-                response = model.generate_content(
-                    [full_prompt, image]
-                )
+                    response = model.generate_content(
+                        [full_prompt, image]
+                    )
 
             st.subheader("🧠 Complete Pet Health Assessment")
+
             st.markdown(response.text)
 
         except Exception as e:
 
             st.error("Assessment failed.")
+
             st.write(str(e))
