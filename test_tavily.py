@@ -1,32 +1,18 @@
-import os
-from dotenv import load_dotenv
-from tavily import TavilyClient
+from utils.tavily_search import search_pet_health
 
-# Load API key from .env
-load_dotenv()
 
-api_key = os.getenv("TAVILY_API_KEY")
-
-if not api_key:
-    print("❌ Tavily API key not found.")
-    print("Check your .env file.")
-    exit()
-
-print("✅ Tavily API key loaded.")
-
-# Connect to Tavily
-client = TavilyClient(api_key=api_key)
-
-# Simple test search
-response = client.search(
-    query="dog vomiting veterinary",
-    max_results=3
+results = search_pet_health(
+    pet="Dog",
+    breed="Labrador Retriever",
+    symptoms="vomiting and loss of appetite"
 )
 
-print("\n✅ Tavily search successful!\n")
 
-for result in response["results"]:
-    print("Title:", result.get("title"))
+print("\n✅ Tavily research successful!\n")
+
+for result in results:
+
+    print("TITLE:", result.get("title"))
     print("URL:", result.get("url"))
-    print("Content:", result.get("content", "")[:200])
-    print("-" * 60)
+    print("CONTENT:", result.get("content", "")[:300])
+    print("-" * 70)
