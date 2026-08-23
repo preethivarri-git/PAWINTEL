@@ -92,7 +92,7 @@ hr {
     line-height:1.7;
 }
 
-.hero button{
+.hero-button{
     display:inline-block;
     background:rgb(248, 244, 244);
     color:#161717 !important;
@@ -101,10 +101,11 @@ hr {
     font-weight:700;
     text-decoration:none;
     margin-top:20px;
+    cursor: pointer;
 }
 
-.hero button:hover{
-    background:#d6e3f7;
+.hero-button:hover{
+    background:rgb(181, 222, 247);
 }
 /* ===========================
    FEATURES SECTION

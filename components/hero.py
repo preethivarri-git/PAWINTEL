@@ -1,5 +1,6 @@
 import streamlit as st
 
+
 def hero_section():
 
     hero_html = """
@@ -9,7 +10,7 @@ def hero_section():
     <p>
         AI-powered veterinary assistant that helps pet owners understand symptoms.
     </p>
-    <button class="hero-button">🚀 Start Assessment</button>
+    <a href="#assessment" class="hero-button">🚀 Start Assessment</a>
 </div>
 """
 
