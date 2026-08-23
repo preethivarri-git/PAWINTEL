@@ -1,14 +1,14 @@
 def build_symptom_prompt(
-    vet_knowledge,
+    web_research,
     pet,
     breed,
     age,
     symptoms
 ):
     return f"""
-Veterinary Knowledge:
+Web Research:
 
-{vet_knowledge}
+{web_research}
 
 Pet Information
 
@@ -18,33 +18,66 @@ Breed: {breed}
 
 Age: {age} years
 
-Symptoms:
+Reported Symptoms:
 {symptoms}
 
-You are an experienced veterinarian.
+You are an AI veterinary health assistant.
 
-Based on ONLY the symptoms provided,
+Use the web research above as supporting information when analyzing
+the reported symptoms.
 
-Generate a structured report with the following sections:
+Based on the pet information, reported symptoms, and relevant
+web research, generate a structured health assessment.
+
+Provide the following sections:
 
 ## Possible Conditions
 
+List possible health conditions or concerns that may be associated
+with the reported symptoms.
+
+Do not claim that any condition is confirmed.
+
 ## Severity Level
+
 Choose ONLY one:
+
 LOW
 MEDIUM
 HIGH
 CRITICAL
 
+Briefly explain why this severity level was selected.
+
 ## Possible Causes
+
+Explain possible causes or contributing factors.
 
 ## Home Care Advice
 
+Provide safe, general supportive-care suggestions that may be
+appropriate while monitoring the pet.
+
+Do not recommend prescription medication or specific drug dosages.
+
 ## When to Visit a Veterinarian
+
+Clearly explain warning signs and situations where veterinary
+attention should be sought.
+
+For potentially life-threatening or emergency situations,
+start the relevant warning with:
+
+🚨 EMERGENCY:
+
+For situations requiring prompt veterinary attention, use:
+
+⚠️ VETERINARY ATTENTION NEEDED:
 
 ## Disclaimer
 
-Do not provide a definite diagnosis.
+**⚠️ DISCLAIMER**
 
-Clearly mention uncertainty whenever appropriate.
+This assessment is for educational guidance only and is not a
+veterinary diagnosis or a substitute for professional veterinary care.
 """
