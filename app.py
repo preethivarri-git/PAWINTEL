@@ -1,4 +1,5 @@
 import streamlit as st
+import re
 from PIL import Image
 # Gemini Model
 from utils.gemini import model
@@ -193,31 +194,108 @@ Information:
 
                 response = model.generate_content(prompt)
 
-            st.subheader("🔍 Symptom Analysis")
+                st.subheader("🔍 Symptom Analysis")
+
+            # -----------------------
+            # SEVERITY CARD
+            # -----------------------
+
+            severity_match = re.search(
+                r"Severity Level[\s\S]{0,150}?\b(LOW|MEDIUM|HIGH|CRITICAL)\b",
+                response.text,
+                re.IGNORECASE
+            )
+
+            if severity_match:
+
+                severity = severity_match.group(1).upper()
+
+                severity_info = {
+                    "LOW": {
+                        "icon": "🟢",
+                        "title": "Low Severity",
+                        "message": (
+                            "The reported symptoms appear relatively mild. "
+                            "Continue monitoring your pet and watch for changes."
+                        )
+                    },
+                    "MEDIUM": {
+                        "icon": "🟡",
+                        "title": "Moderate Severity",
+                        "message": (
+                            "The symptoms may require veterinary attention "
+                            "if they persist, worsen, or are accompanied by "
+                            "additional warning signs."
+                        )
+                    },
+                    "HIGH": {
+                        "icon": "🟠",
+                        "title": "High Severity",
+                        "message": (
+                            "The symptoms may indicate a potentially serious "
+                            "problem. Veterinary attention should be sought promptly."
+                        )
+                    },
+                    "CRITICAL": {
+                        "icon": "🔴",
+                        "title": "Critical / Emergency",
+                        "message": (
+                            "The reported symptoms may indicate a possible "
+                            "emergency. Seek immediate veterinary attention."
+                        )
+                    }
+                }
+
+                info = severity_info[severity]
+
+                st.markdown(
+    f"""<div class="severity-card severity-{severity.lower()}">
+<div class="severity-header">
+<span class="severity-icon">{info["icon"]}</span>
+<div>
+<div class="severity-label">SEVERITY LEVEL</div>
+<div class="severity-title">{info["title"]}</div>
+</div>
+</div>
+<p class="severity-message">{info["message"]}</p>
+</div>""",
+    unsafe_allow_html=True
+)
+
+            # -----------------------
+            # AI ASSESSMENT
+            # -----------------------
 
             st.markdown(response.text)
+
+            st.info(
+                "💡 This assessment is based on the symptoms you provided "
+                "and information retrieved from veterinary sources. "
+                "It is intended for educational guidance only."
+            )
+
             # -----------------------
             # RESEARCH SOURCES
             # -----------------------
 
             st.markdown("---")
-            st.subheader("🔗 Research Sources")
+            st.subheader("📚 Research Sources")
 
             source_count = 0
 
             for result in research_results:
 
-                title = result.get("title", "")
-                url = result.get("url", "")
+                title = result.get("title", "").strip()
+                url = result.get("url", "").strip()
 
                 if url and source_count < 2:
 
-                    st.markdown(
-                        f'<strong><a href="{url}" target="_blank">{url}</a></strong>',
-                        unsafe_allow_html=True
-                    )
+                    if title:
+                        st.markdown(f"**{title}**")
 
-                    st.caption(title)
+                    st.markdown(
+                        f"**🔗 [{url}]({url})**"
+                    )
 
                     source_count += 1
 

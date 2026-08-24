@@ -151,3 +151,63 @@ hr {
     transform: translateY(-5px);
     box-shadow: 0px 10px 25px rgba(0, 0, 0, 0.12);
 }
+/* ================================
+   Severity Assessment Card
+   ================================ */
+
+.severity-card {
+    padding: 20px 24px;
+    margin: 20px 0 28px 0;
+    border-radius: 16px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.severity-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.severity-icon {
+    font-size: 32px;
+}
+
+.severity-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    opacity: 0.7;
+}
+
+.severity-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.severity-message {
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.severity-low {
+    background: #e8f7ed;
+    border-left: 6px solid #35a853;
+}
+
+.severity-medium {
+    background: #fff8df;
+    border-left: 6px solid #e5a900;
+}
+
+.severity-high {
+    background: #fff0df;
+    border-left: 6px solid #e67e22;
+}
+
+.severity-critical {
+    background: #ffe7e7;
+    border-left: 6px solid #d93025;
+}
