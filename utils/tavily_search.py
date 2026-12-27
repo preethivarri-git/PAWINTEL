@@ -1,22 +1,30 @@
 import os
+
 from dotenv import load_dotenv
 from tavily import TavilyClient
 
 
-# Load environment variables
+# Load environment variables without creating the API client at import time.
 load_dotenv()
 
-TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
-
-if not TAVILY_API_KEY:
-    raise ValueError(
-        "TAVILY_API_KEY not found. "
-        "Make sure your .env file contains the Tavily API key."
-    )
+_tavily_client = None
 
 
-# Initialize Tavily client
-tavily_client = TavilyClient(api_key=TAVILY_API_KEY)
+def _get_tavily_client():
+    """Create the Tavily client only when web research is requested."""
+    global _tavily_client
+
+    if _tavily_client is None:
+        api_key = os.getenv("TAVILY_API_KEY")
+
+        if not api_key:
+            raise RuntimeError(
+                "Tavily API key not found. Add TAVILY_API_KEY to your .env file."
+            )
+
+        _tavily_client = TavilyClient(api_key=api_key)
+
+    return _tavily_client
 
 
 def search_pet_health(pet, breed, symptoms):
@@ -52,11 +60,9 @@ user-generated content,
 and websites without veterinary expertise.
 """
 
-    response = tavily_client.search(
+    response = _get_tavily_client().search(
         query=query,
         max_results=5
     )
 
-    results = response.get("results", [])
-
-    return results
+    return response.get("results", [])
