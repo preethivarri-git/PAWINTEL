@@ -1,11 +1,11 @@
 import streamlit as st
-import re
 from PIL import Image
 # Gemini Model
 from utils.gemini import model
 
 # Tavily Web Research
 from utils.tavily_search import search_pet_health
+from utils.severity import extract_severity
 
 st.set_page_config(
     page_title="PawIntel AI",
@@ -197,59 +197,59 @@ Information:
                 st.subheader("🔍 Symptom Analysis")
 
             # -----------------------
-            # SEVERITY CARD
+            # SEVERITY CARD & URGENCY GUIDANCE
             # -----------------------
 
-            severity_match = re.search(
-                r"Severity Level[\s\S]{0,150}?\b(LOW|MEDIUM|HIGH|CRITICAL)\b",
-                response.text,
-                re.IGNORECASE
-            )
+            severity = extract_severity(response.text)
 
-            if severity_match:
-
-                severity = severity_match.group(1).upper()
-
-                severity_info = {
-                    "LOW": {
-                        "icon": "🟢",
-                        "title": "Low Severity",
-                        "message": (
-                            "The reported symptoms appear relatively mild. "
-                            "Continue monitoring your pet and watch for changes."
-                        )
-                    },
-                    "MEDIUM": {
-                        "icon": "🟡",
-                        "title": "Moderate Severity",
-                        "message": (
-                            "The symptoms may require veterinary attention "
-                            "if they persist, worsen, or are accompanied by "
-                            "additional warning signs."
-                        )
-                    },
-                    "HIGH": {
-                        "icon": "🟠",
-                        "title": "High Severity",
-                        "message": (
-                            "The symptoms may indicate a potentially serious "
-                            "problem. Veterinary attention should be sought promptly."
-                        )
-                    },
-                    "CRITICAL": {
-                        "icon": "🔴",
-                        "title": "Critical / Emergency",
-                        "message": (
-                            "The reported symptoms may indicate a possible "
-                            "emergency. Seek immediate veterinary attention."
-                        )
-                    }
+            severity_info = {
+                "LOW": {
+                    "icon": "🟢",
+                    "title": "Low Severity",
+                    "message": (
+                        "The reported symptoms appear relatively mild. "
+                        "Continue monitoring your pet and watch for changes."
+                    )
+                },
+                "MEDIUM": {
+                    "icon": "🟡",
+                    "title": "Moderate Severity",
+                    "message": (
+                        "The symptoms may require veterinary attention "
+                        "if they persist, worsen, or are accompanied by "
+                        "additional warning signs."
+                    )
+                },
+                "HIGH": {
+                    "icon": "🟠",
+                    "title": "High Severity",
+                    "message": (
+                        "The symptoms may indicate a potentially serious "
+                        "problem. Veterinary attention should be sought promptly."
+                    )
+                },
+                "CRITICAL": {
+                    "icon": "🔴",
+                    "title": "Critical / Emergency",
+                    "message": (
+                        "The reported symptoms may indicate a possible "
+                        "emergency. Seek immediate veterinary attention."
+                    )
                 }
+            }
 
+            if severity is None:
+                st.warning(
+                    "PawIntel could not reliably identify a severity level "
+                    "from the AI response. Please review the assessment below "
+                    "and contact a veterinarian if you are concerned. "
+                    "Do not interpret the missing severity level as LOW risk."
+                )
+            else:
                 info = severity_info[severity]
 
                 st.markdown(
-    f"""<div class="severity-card severity-{severity.lower()}">
+                    f"""<div class="severity-card severity-{severity.lower()}">
 <div class="severity-header">
 <span class="severity-icon">{info["icon"]}</span>
 <div>
@@ -259,42 +259,34 @@ Information:
 </div>
 <p class="severity-message">{info["message"]}</p>
 </div>""",
-    unsafe_allow_html=True
-)
-
-            # -----------------------
-            # EMERGENCY & URGENCY GUIDANCE
-            # -----------------------
-
-            if severity == "CRITICAL":
-                st.error(
-                    "🚨 **EMERGENCY GUIDANCE**\n\n"
-                    "Your pet's reported symptoms may require immediate veterinary attention. "
-                    "Please contact a veterinarian or emergency veterinary clinic as soon as possible."
+                    unsafe_allow_html=True
                 )
 
-            elif severity == "HIGH":
-                st.warning(
-                    "⚠️ **URGENT VETERINARY ATTENTION**\n\n"
-                    "Your pet's symptoms may indicate a serious problem. "
-                    "Please seek veterinary attention promptly, especially if the symptoms worsen "
-                    "or your pet's condition changes."
-                )
-
-            elif severity == "MEDIUM":
-                st.info(
-                    "🩺 **VETERINARY GUIDANCE**\n\n"
-                    "Consider consulting a veterinarian if the symptoms persist, worsen, "
-                    "or new concerning symptoms appear."
-                )
-
-            elif severity == "LOW":
-                st.success(
-                    "🐾 **MONITORING GUIDANCE**\n\n"
-                    "The reported symptoms appear relatively mild. Continue monitoring your pet "
-                    "and seek veterinary advice if the condition changes or worsens."
-                )
-
+                if severity == "CRITICAL":
+                    st.error(
+                        "🚨 **EMERGENCY GUIDANCE**\n\n"
+                        "Your pet's reported symptoms may require immediate veterinary attention. "
+                        "Please contact a veterinarian or emergency veterinary clinic as soon as possible."
+                    )
+                elif severity == "HIGH":
+                    st.warning(
+                        "⚠️ **URGENT VETERINARY ATTENTION**\n\n"
+                        "Your pet's symptoms may indicate a serious problem. "
+                        "Please seek veterinary attention promptly, especially if the symptoms worsen "
+                        "or your pet's condition changes."
+                    )
+                elif severity == "MEDIUM":
+                    st.info(
+                        "🩺 **VETERINARY GUIDANCE**\n\n"
+                        "Consider consulting a veterinarian if the symptoms persist, worsen, "
+                        "or new concerning symptoms appear."
+                    )
+                elif severity == "LOW":
+                    st.success(
+                        "🐾 **MONITORING GUIDANCE**\n\n"
+                        "The reported symptoms appear relatively mild. Continue monitoring your pet "
+                        "and seek veterinary advice if the condition changes or worsens."
+                    )
 
             # -----------------------
             # AI ASSESSMENT
