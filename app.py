@@ -263,6 +263,40 @@ Information:
 )
 
             # -----------------------
+            # EMERGENCY & URGENCY GUIDANCE
+            # -----------------------
+
+            if severity == "CRITICAL":
+                st.error(
+                    "🚨 **EMERGENCY GUIDANCE**\n\n"
+                    "Your pet's reported symptoms may require immediate veterinary attention. "
+                    "Please contact a veterinarian or emergency veterinary clinic as soon as possible."
+                )
+
+            elif severity == "HIGH":
+                st.warning(
+                    "⚠️ **URGENT VETERINARY ATTENTION**\n\n"
+                    "Your pet's symptoms may indicate a serious problem. "
+                    "Please seek veterinary attention promptly, especially if the symptoms worsen "
+                    "or your pet's condition changes."
+                )
+
+            elif severity == "MEDIUM":
+                st.info(
+                    "🩺 **VETERINARY GUIDANCE**\n\n"
+                    "Consider consulting a veterinarian if the symptoms persist, worsen, "
+                    "or new concerning symptoms appear."
+                )
+
+            elif severity == "LOW":
+                st.success(
+                    "🐾 **MONITORING GUIDANCE**\n\n"
+                    "The reported symptoms appear relatively mild. Continue monitoring your pet "
+                    "and seek veterinary advice if the condition changes or worsens."
+                )
+
+
+            # -----------------------
             # AI ASSESSMENT
             # -----------------------
 
