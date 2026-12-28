@@ -187,7 +187,11 @@ def complete_conversation(state, reason="sufficient_information"):
         raise ValueError("A valid conversation state is required.")
     if state.get("urgent"):
         return deepcopy(state)
-    if reason not in {"sufficient_information", "question_limit_reached"}:
+    if reason not in {
+        "sufficient_information",
+        "question_limit_reached",
+        "question_generation_failed",
+    }:
         raise ValueError("Unsupported conversation completion reason.")
 
     updated = deepcopy(state)
@@ -195,6 +199,60 @@ def complete_conversation(state, reason="sufficient_information"):
     updated["pending_question"] = None
     updated["completion_reason"] = reason
     return updated
+
+
+
+def process_follow_up_response(state, response):
+    """Validate Gemini's response and either store one question or finish.
+
+    Invalid, empty, or repeated model output ends follow-up collection so the
+    application can continue to the existing assessment instead of looping.
+    """
+    if not can_ask_follow_up(state):
+        raise ValueError("This conversation is not ready for an AI question.")
+
+    if not isinstance(response, str) or not response.strip():
+        completed = complete_conversation(
+            state,
+            reason="question_generation_failed",
+        )
+        return {"status": "complete", "state": completed}
+
+    response_text = response.strip()
+
+    if response_text.upper() == "SUFFICIENT_INFORMATION":
+        completed = complete_conversation(
+            state,
+            reason="sufficient_information",
+        )
+        return {"status": "complete", "state": completed}
+
+    valid_question = (
+        len(response_text) <= 240
+        and "\\n" not in response_text
+        and response_text.endswith("?")
+        and response_text.count("?") == 1
+        and not response_text.startswith(("-", "*", "•"))
+        and not re.match(r"^\\d+[.)]\\s", response_text)
+    )
+
+    if not valid_question:
+        completed = complete_conversation(
+            state,
+            reason="question_generation_failed",
+        )
+        return {"status": "complete", "state": completed}
+
+    try:
+        updated = set_pending_question(state, response_text)
+    except ValueError:
+        completed = complete_conversation(
+            state,
+            reason="question_generation_failed",
+        )
+        return {"status": "complete", "state": completed}
+
+    return {"status": "question", "state": updated}
 
 
 def build_symptom_context(state):
