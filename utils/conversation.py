@@ -4,15 +4,19 @@ from copy import deepcopy
 
 MAX_FOLLOW_UP_QUESTIONS = 4
 
-# These phrases are deliberately limited to clear, potentially urgent signs.
-# This keyword screen is a precaution, not a complete veterinary triage system.
+# This is a precautionary keyword screen, not a complete veterinary triage
+# system. Keep phrases broad enough to recognise common owner wording, while
+# relying on clause-level context checks to avoid simple negation false alarms.
 _URGENT_PATTERNS = (
     r"trouble breathing",
     r"difficulty breathing",
+    r"labored breathing",
     r"struggling to breathe",
     r"cannot breathe",
     r"can't breathe",
     r"gasping for air",
+    r"choking",
+    r"suffocating",
     r"unconscious",
     r"unresponsive",
     r"collapsed",
@@ -23,6 +27,8 @@ _URGENT_PATTERNS = (
     r"bleeding heavily",
     r"won't stop bleeding",
     r"will not stop bleeding",
+    r"blood won't stop",
+    r"blood will not stop",
     r"poison(?:ing|ed)?",
     r"toxic(?: substance| plant| food)?",
     r"hit by (?:a )?car",
@@ -31,32 +37,79 @@ _URGENT_PATTERNS = (
     r"blue gums",
     r"pale gums",
     r"white gums",
+    r"blue tongue",
+    r"pale tongue",
     r"heatstroke",
     r"heat stroke",
+    r"unable to urinate",
+    r"cannot urinate",
+    r"can't urinate",
+    r"unable to pee",
+    r"cannot pee",
+    r"can't pee",
+    r"straining to urinate",
+    r"straining to pee",
 )
 _URGENT_REGEX = re.compile(
     r"(?<![a-z])(?:" + "|".join(_URGENT_PATTERNS) + r")(?![a-z])",
     re.IGNORECASE,
 )
-_NEGATION_REGEX = re.compile(
-    r"\b(?:no|not|without|denies|denied|never)\b[^.!?;]{0,35}$",
+
+# A clause boundary prevents a denial in one clause from suppressing a
+# separate warning sign later in the sentence.
+_CLAUSE_BREAK_REGEX = re.compile(
+    r"[,;.!?\n]|\b(?:but|however|yet|although|though|now|instead)\b",
     re.IGNORECASE,
 )
 
+# Only explicit denials suppress a match. Uncertainty such as "not sure if"
+# is intentionally NOT treated as a denial and therefore remains cautious.
+_EXPLICIT_NEGATION_REGEXES = (
+    re.compile(r"\bno\s+(?:(?:signs?|evidence)\s+of\s+)?$", re.IGNORECASE),
+    re.compile(r"\bnot\s+$", re.IGNORECASE),
+    re.compile(
+        r"\b(?:does not|doesn't|did not|didn't|is not|isn't|are not|aren't|"
+        r"has not|hasn't|have not|haven't)\s+$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:does not have|doesn't have|did not have|didn't have|"
+        r"is not experiencing|isn't experiencing|is not having|isn't having|"
+        r"are not experiencing|aren't experiencing|are not having|aren't having)"
+        r"\s+$",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bwithout\s+$", re.IGNORECASE),
+    re.compile(r"\bdenies\s+$", re.IGNORECASE),
+    re.compile(r"\bno longer\s+$", re.IGNORECASE),
+)
+
+
+def _is_explicitly_negated(text, match_start):
+    """Check for a clear denial immediately before a warning phrase."""
+    preceding_text = text[:match_start]
+    boundaries = list(_CLAUSE_BREAK_REGEX.finditer(preceding_text))
+    clause_start = boundaries[-1].end() if boundaries else 0
+    current_clause = preceding_text[clause_start:]
+
+    return any(
+        pattern.search(current_clause)
+        for pattern in _EXPLICIT_NEGATION_REGEXES
+    )
+
 
 def has_urgent_warning_signs(text):
-    """Return True for recognized urgent phrases in user-provided text.
+    """Return True for recognised urgent phrases not explicitly denied.
 
-    This conservative keyword check can miss emergencies and can require
-    human interpretation. It must never be presented as a diagnosis or as
-    proof that symptoms are safe when it returns False.
+    Context handling is deliberately conservative: uncertain wording is
+    treated as a possible warning sign. A False result does not establish
+    that a pet is safe and must never replace veterinary advice.
     """
     if not isinstance(text, str) or not text.strip():
         return False
 
     for match in _URGENT_REGEX.finditer(text):
-        preceding_text = text[max(0, match.start() - 40):match.start()]
-        if not _NEGATION_REGEX.search(preceding_text):
+        if not _is_explicitly_negated(text, match.start()):
             return True
 
     return False
@@ -199,7 +252,6 @@ def complete_conversation(state, reason="sufficient_information"):
     updated["pending_question"] = None
     updated["completion_reason"] = reason
     return updated
-
 
 
 def process_follow_up_response(state, response):
