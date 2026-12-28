@@ -6,6 +6,7 @@ from utils.gemini import model
 # Tavily Web Research
 from utils.tavily_search import search_pet_health
 from utils.severity import extract_severity
+from utils.assessment_validator import validate_assessment
 
 st.set_page_config(
     page_title="PawIntel AI",
@@ -196,11 +197,34 @@ Information:
 
                 st.subheader("🔍 Symptom Analysis")
 
+            response_text = getattr(response, "text", None)
+            assessment_check = validate_assessment(response_text)
+
+            if not assessment_check["is_valid"]:
+                incomplete_sections = (
+                    assessment_check["missing_sections"]
+                    + assessment_check["empty_sections"]
+                )
+
+                if incomplete_sections:
+                    section_list = ", ".join(incomplete_sections)
+                    st.warning(
+                        "The AI assessment may be incomplete. "
+                        f"Please review these sections: {section_list}. "
+                        "This check only verifies response structure, not "
+                        "medical accuracy or safety."
+                    )
+                else:
+                    st.warning(
+                        "The AI did not return a readable text assessment. "
+                        "Please try again or consult a veterinarian."
+                    )
+
             # -----------------------
             # SEVERITY CARD & URGENCY GUIDANCE
             # -----------------------
 
-            severity = extract_severity(response.text)
+            severity = extract_severity(response_text)
 
             severity_info = {
                 "LOW": {
@@ -292,7 +316,13 @@ Information:
             # AI ASSESSMENT
             # -----------------------
 
-            st.markdown(response.text)
+            if isinstance(response_text, str) and response_text.strip():
+                st.markdown(response_text)
+            else:
+                st.warning(
+                    "No readable assessment text was returned by the AI. "
+                    "Please try again or consult a veterinarian."
+                )
 
             st.info(
                 "💡 This assessment is based on the symptoms you provided "
