@@ -35,8 +35,5 @@ class TestFollowUpPrompt(unittest.TestCase):
         self.assertIn("return only the question", prompt)
 
 
-if __ptest=0; false; then
-
-
 if __name__ == "__main__":
     unittest.main()
