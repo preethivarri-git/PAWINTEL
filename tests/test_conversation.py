@@ -28,14 +28,69 @@ class TestUrgentWarningSigns(unittest.TestCase):
             with self.subTest(symptoms=symptoms):
                 self.assertTrue(has_urgent_warning_signs(symptoms))
 
+    def test_detects_additional_common_owner_wording(self):
+        examples = (
+            "My dog is gasping for air.",
+            "My cat is choking.",
+            "My dog has blue gums.",
+            "My cat cannot pee.",
+            "My pet is bleeding heavily.",
+            "My dog was run over.",
+            "My cat has heat stroke.",
+        )
+        for symptoms in examples:
+            with self.subTest(symptoms=symptoms):
+                self.assertTrue(has_urgent_warning_signs(symptoms))
+
     def test_does_not_flag_empty_or_unrelated_text(self):
         self.assertFalse(has_urgent_warning_signs(""))
         self.assertFalse(has_urgent_warning_signs(None))
         self.assertFalse(has_urgent_warning_signs("My dog has been scratching."))
 
-    def test_ignores_simple_negated_urgent_phrase(self):
+    def test_ignores_clear_simple_negation(self):
+        examples = (
+            "My dog has no difficulty breathing.",
+            "My cat is not struggling to breathe.",
+            "My dog does not have trouble breathing.",
+            "My cat is without signs of choking.",
+            "My dog is no longer struggling to breathe.",
+        )
+        for symptoms in examples:
+            with self.subTest(symptoms=symptoms):
+                self.assertFalse(has_urgent_warning_signs(symptoms))
+
+    def test_uncertainty_does_not_suppress_possible_warning_sign(self):
+        examples = (
+            "I am not sure if my dog is struggling to breathe.",
+            "My cat might be having a seizure.",
+            "I think my dog may be choking.",
+        )
+        for symptoms in examples:
+            with self.subTest(symptoms=symptoms):
+                self.assertTrue(has_urgent_warning_signs(symptoms))
+
+    def test_contradictory_later_clause_keeps_urgent_warning(self):
+        examples = (
+            "No breathing difficulty, but now struggling to breathe.",
+            "My dog was not choking earlier; now he is choking.",
+            "No signs of a seizure, however my cat is having a seizure.",
+        )
+        for symptoms in examples:
+            with self.subTest(symptoms=symptoms):
+                self.assertTrue(has_urgent_warning_signs(symptoms))
+
+    def test_explicit_denial_in_one_clause_does_not_hide_other_warning(self):
+        self.assertTrue(
+            has_urgent_warning_signs(
+                "My dog has no trouble breathing, but has blue gums."
+            )
+        )
+
+    def test_negation_in_a_separate_clause_does_not_trigger(self):
         self.assertFalse(
-            has_urgent_warning_signs("My dog has no difficulty breathing.")
+            has_urgent_warning_signs(
+                "My dog has no trouble breathing, and is eating normally."
+            )
         )
 
 
@@ -135,7 +190,6 @@ class TestConversationState(unittest.TestCase):
         self.assertIn("How long has this been happening?", context)
         self.assertIn("For two days.", context)
 
-
     def test_pending_question_blocks_another_question_until_answered(self):
         state = start_conversation("My dog has been vomiting.")
         pending = set_pending_question(state, "How many times has your dog vomited?")
@@ -216,12 +270,13 @@ class TestConversationState(unittest.TestCase):
         self.assertEqual(result["state"]["completion_reason"], "question_generation_failed")
 
     def test_multiline_or_numbered_ai_output_is_rejected(self):
-        for response in ("When did it start?\\nPlease answer.", "1. When did it start?"):
+        for response in ("When did it start?\nPlease answer.", "1. When did it start?"):
             with self.subTest(response=response):
                 state = start_conversation("My cat is scratching.")
                 result = process_follow_up_response(state, response)
                 self.assertEqual(result["status"], "complete")
                 self.assertEqual(result["state"]["completion_reason"], "question_generation_failed")
+
 
 if __name__ == "__main__":
     unittest.main()
