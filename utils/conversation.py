@@ -79,7 +79,7 @@ _EXPLICIT_NEGATION_REGEXES = (
         r"\s+$",
         re.IGNORECASE,
     ),
-    re.compile(r"\bwithout\s+$", re.IGNORECASE),
+    re.compile(r"\bwithout\s+(?:(?:any\s+)?(?:signs?|evidence)\s+of\s+)?$", re.IGNORECASE),
     re.compile(r"\bdenies\s+$", re.IGNORECASE),
     re.compile(r"\bno longer\s+$", re.IGNORECASE),
 )
