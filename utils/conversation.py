@@ -125,7 +125,11 @@ def add_follow_up_answer(state, question, answer):
     """
     if not isinstance(state, dict) or "questions" not in state:
         raise ValueError("A valid conversation state is required.")
-    if not can_ask_follow_up(state):
+    if (
+        state.get("is_complete", True)
+        or state.get("urgent", True)
+        or len(state.get("questions", [])) >= MAX_FOLLOW_UP_QUESTIONS
+    ):
         raise ValueError("This conversation cannot accept another answer.")
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Question must be a non-empty string.")
