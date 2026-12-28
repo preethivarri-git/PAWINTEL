@@ -3,10 +3,12 @@ import unittest
 from utils.conversation import (
     MAX_FOLLOW_UP_QUESTIONS,
     add_follow_up_answer,
+    answer_pending_question,
     build_symptom_context,
     can_ask_follow_up,
     complete_conversation,
     has_urgent_warning_signs,
+    set_pending_question,
     start_conversation,
 )
 
@@ -42,6 +44,7 @@ class TestConversationState(unittest.TestCase):
 
         self.assertEqual(state["initial_symptoms"], "My dog has been vomiting since morning.")
         self.assertEqual(state["questions"], [])
+        self.assertIsNone(state["pending_question"])
         self.assertFalse(state["is_complete"])
         self.assertFalse(state["urgent"])
         self.assertTrue(can_ask_follow_up(state))
@@ -131,6 +134,54 @@ class TestConversationState(unittest.TestCase):
         self.assertIn("How long has this been happening?", context)
         self.assertIn("For two days.", context)
 
+
+    def test_pending_question_blocks_another_question_until_answered(self):
+        state = start_conversation("My dog has been vomiting.")
+        pending = set_pending_question(state, "How many times has your dog vomited?")
+
+        self.assertEqual(pending["pending_question"], "How many times has your dog vomited?")
+        self.assertTrue(can_ask_follow_up(state))
+        self.assertFalse(can_ask_follow_up(pending))
+
+    def test_answer_pending_question_records_matching_question_and_clears_it(self):
+        state = start_conversation("My dog has been vomiting.")
+        pending = set_pending_question(state, "How many times has your dog vomited?")
+        answered = answer_pending_question(pending, "Twice today.")
+
+        self.assertEqual(len(answered["questions"]), 1)
+        self.assertEqual(answered["questions"][0]["question"], "How many times has your dog vomited?")
+        self.assertEqual(answered["questions"][0]["answer"], "Twice today.")
+        self.assertIsNone(answered["pending_question"])
+        self.assertTrue(can_ask_follow_up(answered))
+        self.assertEqual(pending["questions"], [])
+
+    def test_pending_question_rejects_empty_or_duplicate_question(self):
+        state = start_conversation("My cat is scratching its ear.")
+        with self.assertRaises(ValueError):
+            set_pending_question(state, " ")
+        pending = set_pending_question(state, "How long has this been happening?")
+        with self.assertRaises(ValueError):
+            set_pending_question(pending, "Is your cat scratching its ear?")
+
+    def test_pending_question_rejects_answer_for_different_question(self):
+        state = start_conversation("My dog is limping.")
+        pending = set_pending_question(state, "When did the limping start?")
+        with self.assertRaises(ValueError):
+            add_follow_up_answer(pending, "Is your dog eating?", "Yes.")
+
+    def test_cannot_answer_when_no_question_is_pending(self):
+        state = start_conversation("My cat is sneezing.")
+        with self.assertRaises(ValueError):
+            answer_pending_question(state, "Yesterday.")
+
+    def test_completion_clears_pending_question(self):
+        state = start_conversation("My dog has a mild cough.")
+        pending = set_pending_question(state, "When did it start?")
+        completed = complete_conversation(pending)
+
+        self.assertTrue(completed["is_complete"])
+        self.assertIsNone(completed["pending_question"])
+        self.assertEqual(pending["pending_question"], "When did it start?")
 
 if __name__ == "__main__":
     unittest.main()
