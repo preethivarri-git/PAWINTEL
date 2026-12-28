@@ -229,11 +229,11 @@ def process_follow_up_response(state, response):
 
     valid_question = (
         len(response_text) <= 240
-        and "\\n" not in response_text
+        and "\n" not in response_text
         and response_text.endswith("?")
         and response_text.count("?") == 1
         and not response_text.startswith(("-", "*", "•"))
-        and not re.match(r"^\\d+[.)]\\s", response_text)
+        and not re.match(r"^\d+[.)]\s", response_text)
     )
 
     if not valid_question:
