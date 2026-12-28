@@ -8,6 +8,7 @@ from utils.conversation import (
     can_ask_follow_up,
     complete_conversation,
     has_urgent_warning_signs,
+    process_follow_up_response,
     set_pending_question,
     start_conversation,
 )
@@ -182,6 +183,45 @@ class TestConversationState(unittest.TestCase):
         self.assertTrue(completed["is_complete"])
         self.assertIsNone(completed["pending_question"])
         self.assertEqual(pending["pending_question"], "When did it start?")
+
+    def test_valid_ai_question_becomes_pending(self):
+        state = start_conversation("My dog has been vomiting.")
+        result = process_follow_up_response(state, "How many times has your dog vomited?")
+
+        self.assertEqual(result["status"], "question")
+        self.assertEqual(result["state"]["pending_question"], "How many times has your dog vomited?")
+
+    def test_sufficient_information_completes_conversation(self):
+        state = start_conversation("My cat is sneezing.")
+        result = process_follow_up_response(state, "SUFFICIENT_INFORMATION")
+
+        self.assertEqual(result["status"], "complete")
+        self.assertTrue(result["state"]["is_complete"])
+        self.assertEqual(result["state"]["completion_reason"], "sufficient_information")
+
+    def test_empty_or_malformed_ai_response_completes_safely(self):
+        for response in ("", None, "Maybe your pet has an infection.", "Is your pet eating? Is it drinking?"):
+            with self.subTest(response=response):
+                state = start_conversation("My dog is coughing.")
+                result = process_follow_up_response(state, response)
+                self.assertEqual(result["status"], "complete")
+                self.assertEqual(result["state"]["completion_reason"], "question_generation_failed")
+
+    def test_duplicate_ai_question_completes_instead_of_repeating(self):
+        state = start_conversation("My dog is limping.")
+        state = add_follow_up_answer(state, "When did it start?", "This morning.")
+        result = process_follow_up_response(state, "When did it start?")
+
+        self.assertEqual(result["status"], "complete")
+        self.assertEqual(result["state"]["completion_reason"], "question_generation_failed")
+
+    def test_multiline_or_numbered_ai_output_is_rejected(self):
+        for response in ("When did it start?\\nPlease answer.", "1. When did it start?"):
+            with self.subTest(response=response):
+                state = start_conversation("My cat is scratching.")
+                result = process_follow_up_response(state, response)
+                self.assertEqual(result["status"], "complete")
+                self.assertEqual(result["state"]["completion_reason"], "question_generation_failed")
 
 if __name__ == "__main__":
     unittest.main()
