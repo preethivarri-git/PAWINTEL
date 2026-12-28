@@ -71,6 +71,7 @@ def start_conversation(initial_symptoms):
     return {
         "initial_symptoms": initial_symptoms.strip(),
         "questions": [],
+        "pending_question": None,
         "is_complete": urgent,
         "urgent": urgent,
         "completion_reason": "urgent_warning_sign" if urgent else None,
@@ -85,8 +86,35 @@ def can_ask_follow_up(state):
     return (
         not state.get("is_complete", True)
         and not state.get("urgent", True)
+        and state.get("pending_question") is None
         and len(state.get("questions", [])) < MAX_FOLLOW_UP_QUESTIONS
     )
+
+
+def set_pending_question(state, question):
+    """Store one validated question while waiting for the pet owner's answer.
+
+    Returns a new state dictionary and never changes the supplied state.
+    """
+    if not isinstance(state, dict) or "questions" not in state:
+        raise ValueError("A valid conversation state is required.")
+    if not can_ask_follow_up(state):
+        raise ValueError("A follow-up question cannot be set right now.")
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("Question must be a non-empty string.")
+
+    question_text = question.strip()
+    normalized_question = " ".join(question_text.casefold().split())
+    existing_questions = {
+        " ".join(item["question"].casefold().split())
+        for item in state["questions"]
+    }
+    if normalized_question in existing_questions:
+        raise ValueError("This question has already been asked.")
+
+    updated = deepcopy(state)
+    updated["pending_question"] = question_text
+    return updated
 
 
 def add_follow_up_answer(state, question, answer):
@@ -105,6 +133,12 @@ def add_follow_up_answer(state, question, answer):
         raise ValueError("Answer must be a non-empty string.")
 
     normalized_question = " ".join(question.casefold().split())
+    pending_question = state.get("pending_question")
+    if pending_question is not None:
+        normalized_pending = " ".join(pending_question.casefold().split())
+        if normalized_question != normalized_pending:
+            raise ValueError("The answer must match the pending question.")
+
     existing_questions = {
         " ".join(item["question"].casefold().split())
         for item in state["questions"]
@@ -118,6 +152,7 @@ def add_follow_up_answer(state, question, answer):
         "question": question.strip(),
         "answer": answer_text,
     })
+    updated["pending_question"] = None
 
     if has_urgent_warning_signs(answer_text):
         updated["urgent"] = True
@@ -128,6 +163,18 @@ def add_follow_up_answer(state, question, answer):
         updated["completion_reason"] = "question_limit_reached"
 
     return updated
+
+
+def answer_pending_question(state, answer):
+    """Record an answer against the currently pending question."""
+    if not isinstance(state, dict) or not state.get("pending_question"):
+        raise ValueError("There is no pending follow-up question.")
+
+    return add_follow_up_answer(
+        state,
+        state["pending_question"],
+        answer,
+    )
 
 
 def complete_conversation(state, reason="sufficient_information"):
@@ -141,6 +188,7 @@ def complete_conversation(state, reason="sufficient_information"):
 
     updated = deepcopy(state)
     updated["is_complete"] = True
+    updated["pending_question"] = None
     updated["completion_reason"] = reason
     return updated
 
