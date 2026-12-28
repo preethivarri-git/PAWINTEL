@@ -181,3 +181,4 @@ SAFETY RULES
 - If the available information is insufficient, say so.
 - If emergency warning signs are present, prioritize urgent
   veterinary care over home care.
+"""
