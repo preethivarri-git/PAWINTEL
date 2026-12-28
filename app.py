@@ -7,6 +7,12 @@ from utils.gemini import model
 from utils.tavily_search import search_pet_health
 from utils.severity import extract_severity
 from utils.assessment_validator import validate_assessment
+from utils.conversation import (
+    answer_pending_question,
+    build_symptom_context,
+    start_conversation,
+)
+from utils.follow_up import generate_follow_up_response
 
 st.set_page_config(
     page_title="PawIntel AI",
@@ -129,24 +135,170 @@ if uploaded_file:
 # BUTTONS
 # -----------------------
 
-colA, colB, colC = st.columns(3)
+# Keep the two new symptom-assessment modes together, while preserving
+# the existing Image Analysis and Complete Assessment actions.
+direct_col, conversation_col = st.columns(2)
 
-with colA:
-    symptom_button = st.button("🔍 Analyze Symptoms")
+with direct_col:
+    direct_button = st.button(
+        "🔍 Direct Analysis",
+        use_container_width=True
+    )
 
-with colB:
-    image_button = st.button("📷 Analyze Image")
+with conversation_col:
+    conversation_button = st.button(
+        "💬 Conversational Analysis",
+        use_container_width=True
+    )
 
-with colC:
-    full_button = st.button("🧠 Complete Assessment")
+image_col, full_col = st.columns(2)
+
+with image_col:
+    image_button = st.button(
+        "📷 Analyze Image",
+        use_container_width=True
+    )
+
+with full_col:
+    full_button = st.button(
+        "🧠 Complete Assessment",
+        use_container_width=True
+    )
+
+# -----------------------
+# CONVERSATIONAL ANALYSIS
+# -----------------------
+
+if "pawintel_conversation_state" not in st.session_state:
+    st.session_state.pawintel_conversation_state = None
+
+if "pawintel_pending_assessment" not in st.session_state:
+    st.session_state.pawintel_pending_assessment = None
+
+if direct_button:
+    # A direct assessment starts fresh and does not reuse an older conversation.
+    st.session_state.pawintel_conversation_state = None
+    st.session_state.pawintel_pending_assessment = {
+        "symptoms": symptoms,
+        "conversation_summary": None,
+    }
+
+if conversation_button:
+    if not validate_symptoms(symptoms):
+        st.warning("Please enter more detailed symptoms before starting.")
+    else:
+        conversation_state = start_conversation(symptoms)
+        st.session_state.pawintel_conversation_state = conversation_state
+
+        if conversation_state["urgent"]:
+            st.error(
+                "🚨 **Possible emergency warning sign detected.** "
+                "Do not wait for more questions or an AI assessment. "
+                "Please contact a veterinarian or emergency veterinary clinic "
+                "immediately."
+            )
+        else:
+            with st.spinner("Preparing a relevant follow-up question..."):
+                follow_up_result = generate_follow_up_response(
+                    pet=pet,
+                    breed=breed,
+                    age=age,
+                    conversation_state=conversation_state,
+                )
+
+            st.session_state.pawintel_conversation_state = follow_up_result["state"]
+
+            if follow_up_result["status"] == "complete":
+                st.session_state.pawintel_pending_assessment = {
+                    "symptoms": symptoms,
+                    "conversation_summary": build_symptom_context(
+                        follow_up_result["state"]
+                    ),
+                }
+
+if (
+    st.session_state.pawintel_conversation_state is not None
+    and st.session_state.pawintel_conversation_state.get("pending_question")
+):
+    current_state = st.session_state.pawintel_conversation_state
+    st.markdown("### 💬 A few questions about your pet")
+    st.info(current_state["pending_question"])
+
+    with st.form("pawintel_follow_up_form", clear_on_submit=True):
+        follow_up_answer = st.text_area(
+            "Your answer",
+            placeholder="Type your answer here...",
+            key="pawintel_follow_up_answer",
+        )
+        submit_answer = st.form_submit_button("Submit Answer")
+
+    if submit_answer:
+        if not follow_up_answer.strip():
+            st.warning("Please enter an answer before continuing.")
+        else:
+            updated_state = answer_pending_question(
+                current_state,
+                follow_up_answer,
+            )
+            st.session_state.pawintel_conversation_state = updated_state
+
+            if updated_state["urgent"]:
+                st.error(
+                    "🚨 **A possible emergency warning sign was reported.** "
+                    "Please stop the assessment and contact a veterinarian "
+                    "or emergency veterinary clinic immediately."
+                )
+            elif updated_state["is_complete"]:
+                st.session_state.pawintel_pending_assessment = {
+                    "symptoms": symptoms,
+                    "conversation_summary": build_symptom_context(updated_state),
+                }
+            else:
+                with st.spinner("Considering your answer..."):
+                    follow_up_result = generate_follow_up_response(
+                        pet=pet,
+                        breed=breed,
+                        age=age,
+                        conversation_state=updated_state,
+                    )
+
+                st.session_state.pawintel_conversation_state = follow_up_result["state"]
+
+                if follow_up_result["status"] == "complete":
+                    st.session_state.pawintel_pending_assessment = {
+                        "symptoms": symptoms,
+                        "conversation_summary": build_symptom_context(
+                            follow_up_result["state"]
+                        ),
+                    }
+
+# A completed conversation is assessed once, on this run only.
+assessment_request = st.session_state.pawintel_pending_assessment
+if assessment_request is not None:
+    st.session_state.pawintel_pending_assessment = None
+
 
 # -----------------------
 # SYMPTOM ANALYSIS
 # -----------------------
 
-if symptom_button:
+if direct_button or assessment_request is not None:
 
-    if not validate_symptoms(symptoms):
+    assessment_symptoms = (
+        assessment_request["symptoms"]
+        if assessment_request is not None
+        else symptoms
+    )
+    conversation_summary = (
+        assessment_request.get("conversation_summary")
+        if assessment_request is not None
+        else None
+    )
+    research_symptoms = assessment_symptoms
+    if conversation_summary:
+        research_symptoms += "\n\n" + conversation_summary
+
+    if not validate_symptoms(assessment_symptoms):
 
         st.warning("Please enter more detailed symptoms.")
 
@@ -160,7 +312,7 @@ if symptom_button:
                 research_results = search_pet_health(
                     pet=pet,
                     breed=breed,
-                    symptoms=symptoms
+                    symptoms=research_symptoms
                 )
 
             # Step 2: Convert search results into research context
@@ -187,7 +339,8 @@ Information:
                 pet=pet,
                 breed=breed,
                 age=age,
-                symptoms=symptoms
+                symptoms=assessment_symptoms,
+                conversation_summary=conversation_summary,
             )
 
             # Step 4: Generate the assessment
@@ -325,7 +478,7 @@ Information:
                 )
 
             st.info(
-                "💡 This assessment is based on the symptoms you provided "
+                "💡 This assessment is based on the symptoms and any follow-up answers you provided "
                 "and information retrieved from veterinary sources. "
                 "It is intended for educational guidance only."
             )
