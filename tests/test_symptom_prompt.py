@@ -59,9 +59,13 @@ class TestSymptomPrompt(unittest.TestCase):
             symptoms="Limping",
             image_context=None,
         )
+        normalized_prompt = " ".join(prompt.split())
 
-        self.assertIn("Base the assessment only", prompt)
-        self.assertIn("Do not imply that an image was reviewed", prompt)
+        self.assertIn("Base the assessment only", normalized_prompt)
+        self.assertIn(
+            "Do not imply that an image was reviewed",
+            normalized_prompt,
+        )
 
 
 if __name__ == "__main__":
