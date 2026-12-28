@@ -5,7 +5,8 @@ from utils.gemini import model
 
 # Tavily Web Research
 from utils.tavily_search import search_pet_health
-from utils.severity import extract_severity\nfrom utils.assessment_validator import validate_assessment
+from utils.severity import extract_severity
+from utils.assessment_validator import validate_assessment
 
 st.set_page_config(
     page_title="PawIntel AI",
