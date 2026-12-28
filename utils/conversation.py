@@ -1,0 +1,160 @@
+import re
+from copy import deepcopy
+
+
+MAX_FOLLOW_UP_QUESTIONS = 4
+
+# These phrases are deliberately limited to clear, potentially urgent signs.
+# This keyword screen is a precaution, not a complete veterinary triage system.
+_URGENT_PATTERNS = (
+    r"trouble breathing",
+    r"difficulty breathing",
+    r"struggling to breathe",
+    r"cannot breathe",
+    r"can't breathe",
+    r"gasping for air",
+    r"unconscious",
+    r"unresponsive",
+    r"collapsed",
+    r"collapse",
+    r"seizure",
+    r"convulsion",
+    r"severe bleeding",
+    r"bleeding heavily",
+    r"won't stop bleeding",
+    r"will not stop bleeding",
+    r"poison(?:ing|ed)?",
+    r"toxic(?: substance| plant| food)?",
+    r"hit by (?:a )?car",
+    r"hit by (?:a )?vehicle",
+    r"run over",
+    r"blue gums",
+    r"pale gums",
+    r"white gums",
+    r"heatstroke",
+    r"heat stroke",
+)
+_URGENT_REGEX = re.compile(
+    r"(?<![a-z])(?:" + "|".join(_URGENT_PATTERNS) + r")(?![a-z])",
+    re.IGNORECASE,
+)
+_NEGATION_REGEX = re.compile(
+    r"\b(?:no|not|without|denies|denied|never)\b[^.!?;]{0,35}$",
+    re.IGNORECASE,
+)
+
+
+def has_urgent_warning_signs(text):
+    """Return True for recognized urgent phrases in user-provided text.
+
+    This conservative keyword check can miss emergencies and can require
+    human interpretation. It must never be presented as a diagnosis or as
+    proof that symptoms are safe when it returns False.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return False
+
+    for match in _URGENT_REGEX.finditer(text):
+        preceding_text = text[max(0, match.start() - 40):match.start()]
+        if not _NEGATION_REGEX.search(preceding_text):
+            return True
+
+    return False
+
+
+def start_conversation(initial_symptoms):
+    """Create isolated state for one symptom-assessment conversation."""
+    if not isinstance(initial_symptoms, str) or not initial_symptoms.strip():
+        raise ValueError("Initial symptoms must be a non-empty string.")
+
+    urgent = has_urgent_warning_signs(initial_symptoms)
+    return {
+        "initial_symptoms": initial_symptoms.strip(),
+        "questions": [],
+        "is_complete": urgent,
+        "urgent": urgent,
+        "completion_reason": "urgent_warning_sign" if urgent else None,
+    }
+
+
+def can_ask_follow_up(state):
+    """Check whether another follow-up question may be asked."""
+    if not isinstance(state, dict):
+        return False
+
+    return (
+        not state.get("is_complete", True)
+        and not state.get("urgent", True)
+        and len(state.get("questions", [])) < MAX_FOLLOW_UP_QUESTIONS
+    )
+
+
+def add_follow_up_answer(state, question, answer):
+    """Record one question/answer pair and update completion state.
+
+    Returns a new state dictionary; the supplied state is not mutated.
+    Duplicate questions are rejected to prevent repetitive conversations.
+    """
+    if not isinstance(state, dict) or "questions" not in state:
+        raise ValueError("A valid conversation state is required.")
+    if not can_ask_follow_up(state):
+        raise ValueError("This conversation cannot accept another answer.")
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("Question must be a non-empty string.")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("Answer must be a non-empty string.")
+
+    normalized_question = " ".join(question.casefold().split())
+    existing_questions = {
+        " ".join(item["question"].casefold().split())
+        for item in state["questions"]
+    }
+    if normalized_question in existing_questions:
+        raise ValueError("This question has already been asked.")
+
+    updated = deepcopy(state)
+    answer_text = answer.strip()
+    updated["questions"].append({
+        "question": question.strip(),
+        "answer": answer_text,
+    })
+
+    if has_urgent_warning_signs(answer_text):
+        updated["urgent"] = True
+        updated["is_complete"] = True
+        updated["completion_reason"] = "urgent_warning_sign"
+    elif len(updated["questions"]) >= MAX_FOLLOW_UP_QUESTIONS:
+        updated["is_complete"] = True
+        updated["completion_reason"] = "question_limit_reached"
+
+    return updated
+
+
+def complete_conversation(state, reason="sufficient_information"):
+    """Mark the conversation complete when enough information is available."""
+    if not isinstance(state, dict) or "questions" not in state:
+        raise ValueError("A valid conversation state is required.")
+    if state.get("urgent"):
+        return deepcopy(state)
+    if reason not in {"sufficient_information", "question_limit_reached"}:
+        raise ValueError("Unsupported conversation completion reason.")
+
+    updated = deepcopy(state)
+    updated["is_complete"] = True
+    updated["completion_reason"] = reason
+    return updated
+
+
+def build_symptom_context(state):
+    """Format the initial symptoms and collected answers for the final prompt."""
+    if not isinstance(state, dict) or "initial_symptoms" not in state:
+        raise ValueError("A valid conversation state is required.")
+
+    lines = ["Initial symptoms:", state["initial_symptoms"]]
+    if state.get("questions"):
+        lines.append("\nFollow-up questions and pet-owner answers:")
+        for index, item in enumerate(state["questions"], start=1):
+            lines.append(f"{index}. Question: {item['question']}")
+            lines.append(f"   Answer: {item['answer']}")
+
+    return "\n".join(lines)
