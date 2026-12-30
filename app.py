@@ -333,7 +333,47 @@ Information:
 -------------------------
 """
 
-            # Step 3: Build the Gemini prompt
+            # Step 3: Verify an optional image and collect cautious visual context.
+            image_context = None
+            if uploaded_file is not None:
+                with st.spinner("🔎 Verifying uploaded image..."):
+                    uploaded_file.seek(0)
+                    image = Image.open(uploaded_file)
+                    from utils.image_verification import verify_pet_image
+
+                    image_is_valid = verify_pet_image(image, pet)
+
+                if image_is_valid:
+                    visual_prompt = """
+Describe only visible, relevant observations in this pet image.
+Do not diagnose a disease or infer symptoms that cannot be seen.
+Mention uncertainty and image limitations.
+"""
+                    with st.spinner("📷 Reviewing visible image observations..."):
+                        visual_response = model.generate_content(
+                            [visual_prompt, image]
+                        )
+                    visual_text = getattr(visual_response, "text", None)
+                    if isinstance(visual_text, str) and visual_text.strip():
+                        image_context = (
+                            "The uploaded image was verified as containing "
+                            f"the selected {pet}.\nVisible observations:\n"
+                            f"{visual_text.strip()}"
+                        )
+                    else:
+                        st.warning(
+                            "The image contains the selected pet, but no "
+                            "readable visual observations were returned. "
+                            "The assessment will use symptoms only."
+                        )
+                else:
+                    st.warning(
+                        f"🚫 The uploaded image does not appear to show a {pet}. "
+                        "It will be ignored; the assessment will continue "
+                        "using the reported symptoms."
+                    )
+
+            # Step 4: Build the Gemini prompt.
             prompt = build_symptom_prompt(
                 web_research=web_research,
                 pet=pet,
@@ -341,9 +381,10 @@ Information:
                 age=age,
                 symptoms=assessment_symptoms,
                 conversation_summary=conversation_summary,
+                image_context=image_context,
             )
 
-            # Step 4: Generate the assessment
+            # Step 5: Generate the assessment
             with st.spinner("🧠 Analyzing symptoms..."):
 
                 response = model.generate_content(prompt)
