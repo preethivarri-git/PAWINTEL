@@ -3,8 +3,65 @@ def build_symptom_prompt(
     pet,
     breed,
     age,
-    symptoms
+    symptoms,
+    conversation_summary=None,
+    image_context=None,
 ):
+    """Build a structured symptom assessment prompt.
+
+    Optional conversation and image context extend the existing workflow
+    without changing the required six assessment sections.
+    """
+    conversation_section = ""
+    if conversation_summary and conversation_summary.strip():
+        conversation_section = f"""
+-------------------------
+CONVERSATION SUMMARY
+-------------------------
+
+{conversation_summary.strip()}
+
+Use this summary together with the original symptoms. Do not invent
+details or treat unanswered questions as confirmed facts.
+"""
+
+    visual_section = ""
+    if image_context and image_context.strip():
+        visual_section = f"""
+-------------------------
+IMAGE CONTEXT
+-------------------------
+
+{image_context.strip()}
+
+Use visual information only if the application has verified that
+the uploaded image contains the selected pet. Describe visible
+observations cautiously; do not diagnose from an image.
+"""
+    else:
+        visual_section = """
+-------------------------
+IMAGE CONTEXT
+-------------------------
+
+No verified pet image is available. Base the assessment only on
+the pet information, reported symptoms, conversation summary (if
+provided), and veterinary research. Do not imply that an image was
+reviewed.
+"""
+
+    summary_instruction = ""
+    if conversation_summary and conversation_summary.strip():
+        summary_instruction = """
+Before the six required sections below, include this additional section:
+
+## 📋 Overall Summary
+
+Summarize the owner's initial symptoms and follow-up answers in
+clear, concise language. Distinguish reported facts from uncertainty.
+Do not add symptoms or conclusions that the owner did not provide.
+"""
+
     return f"""
 You are PawIntel AI, an AI-powered pet health assistant.
 
@@ -26,7 +83,8 @@ Age: {age} years
 
 Reported Symptoms:
 {symptoms}
-
+{conversation_section}
+{visual_section}
 -------------------------
 WEB RESEARCH
 -------------------------
@@ -37,10 +95,12 @@ WEB RESEARCH
 TASK
 -------------------------
 
-Analyze the reported symptoms together with the available
-veterinary research.
+Analyze the reported symptoms, any conversation summary, verified
+visual observations (if available), and the veterinary research.
 
-Return the assessment using EXACTLY these sections:
+{summary_instruction}
+Return the assessment using EXACTLY these six required sections
+in addition to the optional Overall Summary above:
 
 ## 🩺 Possible Health Concerns
 
@@ -102,7 +162,6 @@ Clearly explain:
   attention.
 
 If the symptoms could represent an emergency, make this clear.
-
 
 ## ⚠️ Important Disclaimer
 
